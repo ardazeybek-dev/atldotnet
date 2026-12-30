@@ -56,6 +56,10 @@ namespace ATL.AudioData.IO
         // Sample rate values
         public static readonly int[] AAC_SAMPLE_RATE = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350, 0, 0, 0];
 
+        // Number of channels for each channelConfiguration value (ISO/IEC 14496-3 table 1.19)
+        // 0 = the channel layout is described elsewhere, or the value is reserved
+        public static readonly int[] AAC_CHANNELS = [0, 1, 2, 3, 4, 5, 6, 8, 0, 0, 0, 7, 8, 24, 8, 0];
+
         private static readonly MetaDataIOFactory.TagType[] SUPPORTED_METAS = [MetaDataIOFactory.TagType.ID3V2, MetaDataIOFactory.TagType.APE, MetaDataIOFactory.TagType.NATIVE, MetaDataIOFactory.TagType.ID3V1];
 
         private byte headerTypeID;
@@ -248,8 +252,8 @@ namespace ATL.AudioData.IO
                 SampleRate = AAC_SAMPLE_RATE[SpanUtils.ReadBitsBE(buffer, spanPos, 4)];
                 spanPos += 5;
 
-                uint channels = SpanUtils.ReadBitsBE(buffer, spanPos, 3);
-                ChannelsArrangement = GuessFromChannelNumber((int)channels);
+                uint channelConfiguration = SpanUtils.ReadBitsBE(buffer, spanPos, 3);
+                ChannelsArrangement = GuessFromChannelNumber(AAC_CHANNELS[channelConfiguration]);
                 spanPos += 7;
 
                 uint frameSize = SpanUtils.ReadBitsBE(buffer, spanPos, 13); // aac_frame_length, header included

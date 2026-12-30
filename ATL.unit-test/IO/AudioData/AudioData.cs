@@ -177,6 +177,16 @@ namespace ATL.test.IO
             if (Settings.DeleteAfterSuccess) File.Delete(testFileLocation);
         }
 
+        [TestMethod]
+        public void Audio_MP4_AacChannelConfiguration()
+        {
+            // channelConfiguration 11 and 12 are 7 and 8 channels
+            testMp4SoundDescription("MP4/aac_6.1.m4a", "Advanced Audio Coding LC", -1, 48000, ISO_3_3_1, CF_LOSSY);
+            testMp4SoundDescription("MP4/aac_7.1.m4a", "Advanced Audio Coding LC", -1, 48000, ISO_3_4_1, CF_LOSSY);
+            // channelConfiguration 0 : channels are described by a program config element
+            testMp4SoundDescription("MP4/aac_quad.m4a", "Advanced Audio Coding LC", -1, 48000, QUAD, CF_LOSSY);
+        }
+
         private static void testMp4SoundDescription(string resource, string codecName, int bitDepth, int sampleRate, ChannelsArrangement channels, int codecFamily)
         {
             Track track = new Track(Path.IsPathRooted(resource) ? resource : TestUtils.GetResourceLocationRoot() + resource);

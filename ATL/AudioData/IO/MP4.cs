@@ -3311,9 +3311,10 @@ namespace ATL.AudioData.IO
 
 
             // Extract channelConfiguration (4 bits)
-            int channels = (int)SpanUtils.ReadBitsBE(config, configPos, 4);
+            int channels = AAC.AAC_CHANNELS[SpanUtils.ReadBitsBE(config, configPos, 4)];
 
-            ChannelsArrangement = GuessFromChannelNumber(channels == 7 ? 8 : channels);
+            // If not defined here, keep the channel count of the sample entry
+            if (channels > 0) ChannelsArrangement = GuessFromChannelNumber(channels);
 
             return true;
 
