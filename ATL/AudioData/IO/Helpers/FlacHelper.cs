@@ -109,7 +109,7 @@ namespace ATL.AudioData
             /// <summary>
             /// Bits per sample
             /// </summary>
-            public byte BitsPerSample => (byte)(((Info[12] & 1) << 4) | (Info[13] >> 4) + 1);
+            public byte BitsPerSample => (byte)((((Info[12] & 1) << 4) | (Info[13] >> 4)) + 1);
 
             /// <summary>
             /// Number of samples

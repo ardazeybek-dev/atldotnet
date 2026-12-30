@@ -226,6 +226,7 @@ namespace ATL.test.IO
         public void Audio_FLAC()
         {
             testGenericAudio("FLAC/flac.flac", CID_FLAC, AudioCodecs.FLAC, 5176, 694, 16, 44100, true, CF_LOSSLESS, STEREO, "Free Lossless Audio Codec", 18030, 448997);
+            testGenericAudio("FLAC/32bit.flac", CID_FLAC, AudioCodecs.FLAC, 100, 796, 32, 44100, true, CF_LOSSLESS, STEREO, "Free Lossless Audio Codec", 8256, 9948);
             testGenericAudio("OGG/embedded-flac.ogg", CID_OGG, AudioCodecs.FLAC, 5176, 635, 16, 44100, true, CF_LOSSLESS, STEREO, "OGG / Free Lossless Audio Codec", 397, 410863);
         }
 
