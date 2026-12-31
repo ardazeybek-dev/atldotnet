@@ -159,6 +159,7 @@ namespace ATL.AudioData
                 tempFmt.AddExtension(".aax");
                 tempFmt.AddExtension(".3gp");
                 tempFmt.AddExtension(".3gpp");
+                tempFmt.AddExtension(".mov");
                 tempFmt.CheckHeader = MP4.IsValidHeader;
                 theFactory.addFormat(tempFmt);
 
@@ -264,6 +265,8 @@ namespace ATL.AudioData
                 tempFmt.AddExtension(".minigsf");
                 tempFmt.AddExtension(".qsf");
                 tempFmt.AddExtension(".miniqsf");
+                tempFmt.AddExtension(".ncsf");
+                tempFmt.AddExtension(".minincsf");
                 tempFmt.CheckHeader = PSF.IsValidHeader;
                 theFactory.addFormat(tempFmt);
 

@@ -137,10 +137,6 @@ namespace ATL
         /// </summary>
         public string Publisher { get; set; }
         /// <summary>
-        /// Publishing date (set to DateTime.MinValue to remove)
-        /// </summary>
-        public DateTime? PublishingDate { get; set; }
-        /// <summary>
         /// Album Artist
         /// Tip : Use ATL.Settings.InternalValueSeparator as a separator for multiple values
         /// </summary>
@@ -240,7 +236,7 @@ namespace ATL
             set
             {
                 date = value;
-                isYearExplicit = false;
+                datePrecision = 0;
             }
         }
         /// <summary>
@@ -261,7 +257,8 @@ namespace ATL
                     if (Utils.TryExtractDateTimeFromDigits(value.ToString(), out var tmpDate))
                     {
                         Date = tmpDate.Value;
-                        isYearExplicit = Date.Value is { Day: 1, Month: 1 };
+                        if (Date.Value is { Day: 1, Month: 1 }) datePrecision = 2;
+                        else datePrecision = 0;
                     }
                     else Date = DateTime.MinValue;
                 }
@@ -278,7 +275,7 @@ namespace ATL
             set
             {
                 originalReleaseDate = value;
-                isORYearExplicit = false;
+                originalReleaseDatePrecision = 0;
             }
         }
         /// <summary>
@@ -299,12 +296,25 @@ namespace ATL
                     if (Utils.TryExtractDateTimeFromDigits(value.ToString(), out var tmpDate))
                     {
                         OriginalReleaseDate = tmpDate.Value;
-                        isORYearExplicit = OriginalReleaseDate.Value is { Day: 1, Month: 1 };
+                        if (OriginalReleaseDate.Value is { Day: 1, Month: 1 }) originalReleaseDatePrecision = 2;
+                        else originalReleaseDatePrecision = 0;
                     }
                     else OriginalReleaseDate = DateTime.MinValue;
                 }
                 else if (Settings.NullAbsentValues) OriginalReleaseDate = null;
                 else OriginalReleaseDate = DateTime.MinValue;
+            }
+        }
+        /// <summary>
+        /// Publishing date (set to DateTime.MinValue to remove)
+        /// </summary>
+        public DateTime? PublishingDate
+        {
+            get => publishingDate;
+            set
+            {
+                publishingDate = value;
+                publishingDatePrecision = 0;
             }
         }
         /// <summary>
@@ -375,10 +385,31 @@ namespace ATL
         private readonly List<PictureInfo> initialEmbeddedPictures = [];
 
         private DateTime? date;
-        private bool isYearExplicit;
+        /// <summary>
+        /// Precision of the Date field in the original file
+        /// 0 = Full date (year, month, day)
+        /// 1 = Year and month only
+        /// 2 = Year only
+        /// </summary>
+        private byte datePrecision;
 
         private DateTime? originalReleaseDate;
-        private bool isORYearExplicit;
+        /// <summary>
+        /// Precision of the Original Release Date field in the original file
+        /// 0 = Full date (year, month, day)
+        /// 1 = Year and month only
+        /// 2 = Year only
+        /// </summary>
+        private byte originalReleaseDatePrecision;
+
+        private  DateTime? publishingDate;
+        /// <summary>
+        /// Precision of the PublishingDate field in the original file
+        /// 0 = Full date (year, month, day)
+        /// 1 = Year and month only
+        /// 2 = Year only
+        /// </summary>
+        private byte publishingDatePrecision;
 
         private string commentLanguage;
 
@@ -552,8 +583,7 @@ namespace ATL
             LongDescription = Utils.ProtectValue(processString(metadata.LongDescription));
             Language = Utils.ProtectValue(processString(metadata.Language));
             Album = Utils.ProtectValue(processString(metadata.Album));
-            isYearExplicit = metadata.IsDateYearOnly;
-            if (metadata.IsDateYearOnly)
+            if (2 == metadata.DatePrecision) // TODO month and year only
             {
                 Year = update(metadata.Date.Year);
             }
@@ -561,8 +591,8 @@ namespace ATL
             {
                 Date = update(metadata.Date);
             }
-            isORYearExplicit = metadata.IsOriginalReleaseDateYearOnly;
-            if (metadata.IsOriginalReleaseDateYearOnly)
+            datePrecision = metadata.DatePrecision;
+            if (2 == originalReleaseDatePrecision) // TODO month and year only
             {
                 OriginalReleaseYear = update(metadata.OriginalReleaseDate.Year);
             }
@@ -570,7 +600,9 @@ namespace ATL
             {
                 OriginalReleaseDate = update(metadata.OriginalReleaseDate);
             }
-            PublishingDate = update(metadata.PublishingDate);
+            originalReleaseDatePrecision = metadata.OriginalReleaseDatePrecision;
+            publishingDate = update(metadata.PublishingDate);
+            publishingDatePrecision = metadata.PublishingDatePrecision;
             TrackNumberStr = metadata.TrackNumber;
             TrackTotal = update(metadata.TrackTotal);
             DiscNumber = update(metadata.DiscNumber);
@@ -631,7 +663,6 @@ namespace ATL
             else result.IntegrateValue(Field.RATING, Settings.NullAbsentValues ? "" : "0");
             result.IntegrateValue(Field.COPYRIGHT, Copyright);
             result.IntegrateValue(Field.PUBLISHER, Publisher);
-            result.IntegrateValue(Field.PUBLISHING_DATE, toTagValue(PublishingDate));
             result.IntegrateValue(Field.ALBUM_ARTIST, AlbumArtist);
             result.IntegrateValue(Field.CONDUCTOR, Conductor);
             result.IntegrateValue(Field.LYRICIST, Lyricist);
@@ -652,26 +683,28 @@ namespace ATL
             result.IntegrateValue(Field.BPM, toTagValue(BPM));
             result.IntegrateValue(Field.ENCODED_BY, EncodedBy);
             result.IntegrateValue(Field.ENCODER, Encoder);
-            if (isYearExplicit)
+            if (2 == datePrecision)
             {
                 result.IntegrateValue(Field.RECORDING_YEAR, toTagValue(Year));
                 result.IntegrateValue(Field.RECORDING_DATE, toTagValue(Year));
             }
             else
             {
-                result.IntegrateValue(Field.RECORDING_DATE, toTagValue(Date));
+                result.IntegrateValue(Field.RECORDING_DATE, toTagValue(Date, datePrecision));
                 result.IntegrateValue(Field.RECORDING_YEAR, "");
             }
-            if (isORYearExplicit)
+            if (2 == originalReleaseDatePrecision)
             {
                 result.IntegrateValue(Field.ORIG_RELEASE_YEAR, toTagValue(OriginalReleaseYear));
                 result.IntegrateValue(Field.ORIG_RELEASE_DATE, toTagValue(OriginalReleaseYear));
             }
             else
             {
-                result.IntegrateValue(Field.ORIG_RELEASE_DATE, toTagValue(OriginalReleaseDate));
+                result.IntegrateValue(Field.ORIG_RELEASE_DATE, toTagValue(OriginalReleaseDate, originalReleaseDatePrecision));
                 result.IntegrateValue(Field.ORIG_RELEASE_YEAR, "");
             }
+            result.IntegrateValue(Field.PUBLISHING_DATE, toTagValue(PublishingDate, publishingDatePrecision));
+
             result.IntegrateValue(Field.ALBUM, Album);
             result.IntegrateValue(Field.TRACK_NUMBER, TrackNumberStr);
             result.IntegrateValue(Field.TRACK_TOTAL, toTagValue(TrackTotal));
@@ -1091,10 +1124,13 @@ namespace ATL
             t.SeriesPart = SeriesPart;
             t.LongDescription = LongDescription;
             t.Album = Album;
-            // Year is not set directly as it actually sets Date and isYearExplicit
-            t.Date = Date;
-            t.isYearExplicit = isYearExplicit;
-            t.PublishingDate = PublishingDate;
+            // Year is not set directly as it actually sets Date and datePrecision
+            t.date = date;
+            t.datePrecision = datePrecision;
+            t.originalReleaseDate = originalReleaseDate;
+            t.originalReleaseDatePrecision = originalReleaseDatePrecision;
+            t.publishingDate = publishingDate;
+            t.publishingDatePrecision = publishingDatePrecision;
             t.TrackNumber = TrackNumber;
             t.TrackTotal = TrackTotal;
             t.DiscNumber = DiscNumber;
@@ -1159,10 +1195,10 @@ namespace ATL
             return Settings.NullAbsentValues || !Utils.ApproxEquals(value, 0);
         }
 
-        private static string toTagValue(DateTime? value)
+        private static string toTagValue(DateTime? value, int precision = 0)
         {
-            if (canUseValue(value)) return TrackUtils.FormatISOTimestamp(value.Value);
-            return Settings.NullAbsentValues ? "" : "0";
+            if (!canUseValue(value)) return Settings.NullAbsentValues ? "" : "0";            
+            return TrackUtils.FormatISOTimestamp(value.Value, precision);
         }
 
         private static string toTagValue(int? value)

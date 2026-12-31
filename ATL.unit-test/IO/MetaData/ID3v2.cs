@@ -1294,8 +1294,41 @@ namespace ATL.test.IO.MetaData
             Assert.AreEqual(28981, lyrics.SynchronizedLyrics[0].Beats[1].TimestampStart);
             Assert.AreEqual(29797, lyrics.SynchronizedLyrics[0].Beats[1].TimestampEnd);
 
+            // Save again using the lyrics that have been read (timestamps are rounded to centiseconds)
+            theTag.Lyrics = theFile.ID3v2.Lyrics;
+            Assert.IsTrue(theFile.UpdateTagInFileAsync(theTag, MetaDataIOFactory.TagType.ID3V2, parameters).GetAwaiter().GetResult());
+            Assert.IsTrue(theFile.ReadFromFile(parameters, true));
+
+            lyrics = theFile.ID3v2.Lyrics[0];
+            Assert.AreEqual("star", lyrics.SynchronizedLyrics[0].Beats[4].Text);
+            Assert.AreEqual(30630, lyrics.SynchronizedLyrics[0].Beats[4].TimestampStart);
+            Assert.AreEqual(31580, lyrics.SynchronizedLyrics[0].Beats[4].TimestampEnd);
+
             // Get rid of the working copy
             if (Settings.DeleteAfterSuccess) File.Delete(testFileLocation);
+        }
+
+        [TestMethod]
+        [DataRow("<01:05.00>word<01:06.00>", 65000, 66000)]
+        [DataRow("<1:05.00>word<1:06.00>", 65000, 66000)]
+        [DataRow("<09:59.50>word<10:00.50>", 599500, 600500)]
+        [DataRow("<10:05.00>word<10:06.00>", 605000, 606000)]
+        [DataRow("<59:59.99>word<60:00.00>", 3599990, 3600000)]
+        [DataRow("<60:00.00>word<60:01.00>", 3600000, 3601000)]
+        public void Lyrics_LRC_A2_BeatMinutes(string line, int expectedStart, int expectedEnd)
+        {
+            LyricsInfo lyrics = new LyricsInfo();
+            lyrics.Parse("[00:01.00]first line\n[01:00.00]" + line);
+
+            // As read, then as read again after formatting
+            for (int i = 0; i < 2; i++)
+            {
+                Assert.AreEqual(LyricsInfo.LyricsFormat.LRC_A2, lyrics.Format);
+                Assert.AreEqual(1, lyrics.SynchronizedLyrics[1].Beats.Count);
+                Assert.AreEqual(expectedStart, lyrics.SynchronizedLyrics[1].Beats[0].TimestampStart);
+                Assert.AreEqual(expectedEnd, lyrics.SynchronizedLyrics[1].Beats[0].TimestampEnd);
+                lyrics.Parse(lyrics.FormatSynch());
+            }
         }
 
         [TestMethod]
@@ -1661,10 +1694,10 @@ namespace ATL.test.IO.MetaData
             using (FileStream fs = new FileStream(testFileLocation, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
                 fs.Seek(62, SeekOrigin.Begin);
-                fs.Read(buffer, 0, 16);
+                Assert.AreEqual(16, fs.Read(buffer, 0, 16));
                 Assert.AreEqual("application/c2pa", Utils.Latin1Encoding.GetString(buffer));
                 fs.Seek(1, SeekOrigin.Current);
-                fs.Read(buffer, 0, 4);
+                Assert.AreEqual(4, fs.Read(buffer, 0, 4));
                 Assert.AreEqual("c2pa", Utils.Latin1Encoding.GetString(buffer, 0, 4));
             }
 
@@ -1693,7 +1726,7 @@ namespace ATL.test.IO.MetaData
             using (FileStream fs = new FileStream(testFileLocation, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
                 fs.Seek(46, SeekOrigin.Begin);
-                fs.Read(buffer);
+                Assert.AreEqual(buffer.Length, fs.Read(buffer));
                 Assert.AreEqual("eng", Utils.Latin1Encoding.GetString(buffer));
             }
 
@@ -1712,7 +1745,7 @@ namespace ATL.test.IO.MetaData
             ReadWriteOptions parameters = new ReadWriteOptions() { ReadAllMetaFrames = true };
             Assert.IsTrue(theFile.ReadFromFile(parameters, true));
 
-            Assert.AreEqual(theFile.ID3v2.Date.Year, 1441);
+            Assert.AreEqual(1441, theFile.ID3v2.Date.Year);
 
 
             // Get rid of the working copy
@@ -1753,7 +1786,7 @@ namespace ATL.test.IO.MetaData
         public void TagIO_R_ID3v2_UnsynchPics()
         {
             // ID3v2.3 with two unsynch pics and a binary custom field (MCDI) with unsynched data
-            String location = TestUtils.GetResourceLocationRoot() + "FLAC/id3v2.3_unsynch_2pics.flac";
+            string location = TestUtils.GetResourceLocationRoot() + "FLAC/id3v2.3_unsynch_2pics.flac";
             AudioDataManager theFile = new AudioDataManager(AudioDataIOFactory.GetInstance().GetFromPath(location));
 
             ReadWriteOptions parameters = new ReadWriteOptions() { ReadAllMetaFrames = true };
@@ -1772,6 +1805,46 @@ namespace ATL.test.IO.MetaData
             Assert.AreEqual(244121652, theFile.ID3v2.EmbeddedPictures[0].GetHashCode());
             Assert.AreEqual(PIC_TYPE.Back, theFile.ID3v2.EmbeddedPictures[1].PicType);
             Assert.AreEqual(227344033, theFile.ID3v2.EmbeddedPictures[1].GetHashCode());
+        }
+
+        [TestMethod]
+        public void TagIO_RW_ID3v2_KeepDatePrecision()
+        {
+            iD3v2_KeepDatePrecision("MP3/ID3v2.4-SYLT_cn.mp3", 3);
+            iD3v2_KeepDatePrecision("MP3/ID3v2.4_dates_as_years.mp3", 2);
+            iD3v2_KeepDatePrecision("MP3/ID3v2.4_dates_as_months.mp3", 1);
+            iD3v2_KeepDatePrecision("MP3/id3v2.4_UTF8.mp3", 0);
+        }
+
+        private void iD3v2_KeepDatePrecision(string file, byte precision)
+        {
+            string testFileLocation = TestUtils.CopyAsTempTestFile(file);
+            AudioDataManager theFile = new AudioDataManager(AudioDataIOFactory.GetInstance().GetFromPath(testFileLocation));
+
+            var parameters = new ReadWriteOptions();
+            Assert.IsTrue(theFile.ReadFromFile(parameters));
+
+            Assert.IsNotNull(theFile.ID3v2);
+            Assert.IsTrue(theFile.ID3v2.Exists);
+
+            Assert.AreEqual(precision, theFile.ID3v2.DatePrecision);
+            Assert.AreEqual(precision, theFile.ID3v2.OriginalReleaseDatePrecision);
+            Assert.AreEqual(precision, theFile.ID3v2.PublishingDatePrecision);
+
+            TagHolder theTag = new TagHolder();
+            theTag.Title = "ATL 460 repro";
+            Assert.IsTrue(theFile.UpdateTagInFileAsync(theTag.tagData, MetaDataIOFactory.TagType.ID3V2, parameters).GetAwaiter().GetResult());
+            Assert.IsTrue(theFile.ReadFromFile(parameters));
+
+            Assert.IsNotNull(theFile.ID3v2);
+            Assert.IsTrue(theFile.ID3v2.Exists);
+
+            Assert.AreEqual(precision, theFile.ID3v2.DatePrecision);
+            Assert.AreEqual(precision, theFile.ID3v2.OriginalReleaseDatePrecision);
+            Assert.AreEqual(precision, theFile.ID3v2.PublishingDatePrecision);
+
+            // Get rid of the working copy
+            if (Settings.DeleteAfterSuccess) File.Delete(testFileLocation);
         }
 
         [TestMethod]

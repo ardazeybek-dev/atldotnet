@@ -663,5 +663,31 @@ namespace ATL.test.IO.MetaData
             // Get rid of the working copy
             if (Settings.DeleteAfterSuccess) File.Delete(testFileLocation);
         }
+
+        [TestMethod]
+        public void TagIO_RW_VorbisFLAC_Lyrics_Semicolon()
+        {
+            string testFileLocation = TestUtils.CopyAsTempTestFile("FLAC/vorbis_lyrics_semicolon.flac");
+            AudioDataManager theFile = new AudioDataManager(AudioDataIOFactory.GetInstance().GetFromPath(testFileLocation));
+
+            ReadWriteOptions parameters = new ReadWriteOptions();
+            Assert.IsTrue(theFile.ReadFromFile(parameters, false));
+            Assert.IsNotNull(theFile.NativeTag);
+            Assert.IsTrue(theFile.NativeTag.Exists);
+
+            Assert.AreEqual(1, theFile.NativeTag.Lyrics.Count);
+            Assert.AreEqual("line one; still one", theFile.NativeTag.Lyrics[0].UnsynchronizedLyrics);
+
+            TagHolder theTag = new TagHolder();
+            theTag.Title = "ATL 457 repro";
+            Assert.IsTrue(theFile.UpdateTagInFileAsync(theTag.tagData, MetaDataIOFactory.TagType.NATIVE, parameters).GetAwaiter().GetResult());
+            Assert.IsTrue(theFile.ReadFromFile(parameters));
+
+            Assert.AreEqual(1, theFile.NativeTag.Lyrics.Count);
+            Assert.AreEqual("line one; still one", theFile.NativeTag.Lyrics[0].UnsynchronizedLyrics);
+
+            // Get rid of the working copy
+            if (Settings.DeleteAfterSuccess) File.Delete(testFileLocation);
+        }
     }
 }
